@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HealthPulse Africa — Data Drift | Group 34</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --teal-d: #004D40; --teal: #00796B; --teal-l: #E0F2F1;
+    --amber: #FF8F00; --red: #B71C1C; --green: #1B5E20;
+    --dark: #1a1a2e; --mid: #263238; --text: #ECEFF1;
+    --card: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #0a1628;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(0,77,64,0.3) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(0,121,107,0.2) 0%, transparent 60%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, #004D40 0%, #00695C 50%, #00796B 100%);
+    padding: 0 2rem;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 4px 30px rgba(0,0,0,0.4);
+  }
+  .header-inner {
+    max-width: 1400px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-pulse {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo-text h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.3rem; color: #fff; line-height: 1;
+  }
+  .logo-text p { font-size: 0.7rem; color: rgba(255,255,255,0.6); margin-top: 2px; }
+  .badge {
+    background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 20px; padding: 4px 14px;
+    font-size: 0.72rem; color: rgba(255,255,255,0.85);
+  }
+
+  /* ── FILTERS ── */
+  .filters {
+    background: rgba(0,0,0,0.25);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 2rem;
+  }
+  .filters-inner {
+    max-width: 1400px; margin: 0 auto;
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  }
+  .filter-label { font-size: 0.75rem; color: rgba(255,255,255,0.5); margin-right: 4px; }
+  select {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff; border-radius: 8px;
+    padding: 6px 12px; font-size: 0.82rem;
+    font-family: 'DM Sans', sans-serif; cursor: pointer;
+    outline: none; transition: border 0.2s;
+  }
+  select:hover { border-color: var(--teal); }
+  select option { background: #1a2a3a; color: #fff; }
+
+  /* ── MAIN ── */
+  main { max-width: 1400px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 14px;
+    position: relative; overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 3px; background: var(--accent-color);
+  }
+  .kpi-icon { font-size: 1.4rem; margin-bottom: 8px; }
+  .kpi-label { font-size: 0.68rem; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi-value { font-size: 1.6rem; font-weight: 600; color: #fff; margin: 4px 0 2px; line-height: 1; }
+  .kpi-sub { font-size: 0.68rem; color: rgba(255,255,255,0.4); }
+  .kpi-trend { font-size: 0.72rem; margin-top: 6px; display: flex; align-items: center; gap: 4px; }
+  .trend-good { color: #4CAF50; }
+  .trend-bad { color: #EF5350; }
+
+  /* ── CHART GRID ── */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px; margin-bottom: 16px;
+  }
+  .chart-grid-3 {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px; margin-bottom: 16px;
+  }
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+  }
+  .chart-card h3 {
+    font-size: 0.85rem; font-weight: 600;
+    color: rgba(255,255,255,0.8); margin-bottom: 4px;
+  }
+  .chart-card p {
+    font-size: 0.7rem; color: rgba(255,255,255,0.4); margin-bottom: 16px;
+  }
+  .chart-wrap { position: relative; height: 240px; }
+  .chart-wrap-sm { position: relative; height: 200px; }
+
+  /* ── TABLE ── */
+  .table-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden; margin-bottom: 16px;
+  }
+  .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .table-header h3 { font-size: 0.85rem; font-weight: 600; color: rgba(255,255,255,0.8); }
+  .table-header p { font-size: 0.7rem; color: rgba(255,255,255,0.4); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    background: rgba(0,77,64,0.5); padding: 10px 14px;
+    font-size: 0.7rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em;
+    color: rgba(255,255,255,0.6); text-align: left;
+  }
+  tbody tr { border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.15s; }
+  tbody tr:hover { background: rgba(255,255,255,0.04); }
+  tbody td { padding: 10px 14px; font-size: 0.8rem; color: rgba(255,255,255,0.8); }
+  .risk-high { color: #EF5350; font-weight: 600; }
+  .risk-med  { color: #FFA726; font-weight: 600; }
+  .risk-low  { color: #66BB6A; font-weight: 600; }
+
+  /* ── PROGRESS BARS ── */
+  .prog-bar { background: rgba(255,255,255,0.1); border-radius: 4px; height: 6px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center; padding: 20px;
+    font-size: 0.7rem; color: rgba(255,255,255,0.3);
+    border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+    .chart-grid, .chart-grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-pulse">🌍</div>
+      <div class="logo-text">
+        <h1>HealthPulse Africa</h1>
+        <p>Maternal &amp; Child Health Analytics Dashboard</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="badge">📊 Data Drift</span>
+      <span class="badge">👥 Group 34</span>
+      <span class="badge">🎓 Women Techsters 5.0</span>
+    </div>
+  </div>
+</header>
+
+<!-- FILTERS -->
+<div class="filters">
+  <div class="filters-inner">
+    <span class="filter-label">FILTER BY</span>
+    <select id="regionFilter" onchange="updateDashboard()">
+      <option value="all">🌍 All Regions</option>
+      <option value="West Africa">West Africa</option>
+      <option value="East Africa">East Africa</option>
+      <option value="Southern Africa">Southern Africa</option>
+      <option value="Central Africa">Central Africa</option>
+      <option value="North Africa">North Africa</option>
+    </select>
+    <select id="yearFilter" onchange="updateDashboard()">
+      <option value="2021">Year: 2021</option>
+      <option value="2019">Year: 2019</option>
+      <option value="2017">Year: 2017</option>
+      <option value="2015">Year: 2015</option>
+    </select>
+    <select id="indicatorFilter" onchange="updateDashboard()">
+      <option value="mmr">Indicator: Maternal Mortality Ratio</option>
+      <option value="u5mr">Indicator: Under-5 Mortality Rate</option>
+      <option value="anc">Indicator: ANC Coverage</option>
+      <option value="dtp3">Indicator: DTP3 Vaccination</option>
+      <option value="sba">Indicator: Skilled Birth Attendance</option>
+    </select>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--accent-color:#EF5350">
+      <div class="kpi-icon">🏥</div>
+      <div class="kpi-label">Avg Maternal Mortality</div>
+      <div class="kpi-value" id="kpi-mmr">—</div>
+      <div class="kpi-sub">per 100k live births</div>
+      <div class="kpi-trend trend-good" id="kpi-mmr-trend"></div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#FF8F00">
+      <div class="kpi-icon">👶</div>
+      <div class="kpi-label">Avg Under-5 Mortality</div>
+      <div class="kpi-value" id="kpi-u5mr">—</div>
+      <div class="kpi-sub">per 1,000 live births</div>
+      <div class="kpi-trend trend-good" id="kpi-u5mr-trend"></div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#00796B">
+      <div class="kpi-icon">🤰</div>
+      <div class="kpi-label">Avg ANC Coverage</div>
+      <div class="kpi-value" id="kpi-anc">—</div>
+      <div class="kpi-sub">% pregnant women</div>
+      <div class="kpi-trend trend-good" id="kpi-anc-trend"></div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#42A5F5">
+      <div class="kpi-icon">💉</div>
+      <div class="kpi-label">Avg DTP3 Vaccination</div>
+      <div class="kpi-value" id="kpi-dtp3">—</div>
+      <div class="kpi-sub">% children immunised</div>
+      <div class="kpi-trend trend-good" id="kpi-dtp3-trend"></div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#AB47BC">
+      <div class="kpi-icon">👩‍⚕️</div>
+      <div class="kpi-label">Avg Skilled Birth</div>
+      <div class="kpi-value" id="kpi-sba">—</div>
+      <div class="kpi-sub">% attended births</div>
+      <div class="kpi-trend trend-good" id="kpi-sba-trend"></div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Bar + Line -->
+  <div class="chart-grid">
+    <div class="chart-card">
+      <h3 id="barTitle">Maternal Mortality Ratio by Country</h3>
+      <p id="barSub">Selected year — sorted highest to lowest</p>
+      <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>MMR Trend Over Time — Key Countries</h3>
+      <p>2015 → 2021 progress comparison</p>
+      <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW 2: Radar + Doughnut -->
+  <div class="chart-grid">
+    <div class="chart-card">
+      <h3>Regional Performance — All 5 Indicators (2021)</h3>
+      <p>Normalised scores: higher = better health outcome</p>
+      <div class="chart-wrap"><canvas id="radarChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>ANC Coverage Distribution (2021)</h3>
+      <p>Countries grouped by coverage level</p>
+      <div class="chart-wrap-sm"><canvas id="doughnutChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- COUNTRY TABLE -->
+  <div class="table-card">
+    <div class="table-header">
+      <h3>Country Risk Dashboard</h3>
+      <p>All indicators for selected year — risk level based on Maternal Mortality Ratio</p>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Country</th>
+          <th>Region</th>
+          <th>Maternal Mortality Ratio</th>
+          <th>Under-5 Mortality</th>
+          <th>ANC Coverage</th>
+          <th>DTP3 Vaccination</th>
+          <th>Skilled Birth Attendance</th>
+          <th>Risk Level</th>
+        </tr>
+      </thead>
+      <tbody id="countryTable"></tbody>
+    </table>
+  </div>
+
+  <!-- PROGRESS SECTION -->
+  <div class="chart-card" style="margin-bottom:16px;">
+    <h3>SDG 3 Progress Tracker — Vaccination Coverage by Country (2021)</h3>
+    <p style="margin-bottom:16px;">DTP3 immunisation rate — SDG target is ≥90%</p>
+    <div id="progressBars" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+
+</main>
+
+<footer>
+  HealthPulse Africa &nbsp;|&nbsp; Data Drift — Group 34 &nbsp;|&nbsp; Women Techsters Bootcamp 5.0 &nbsp;|&nbsp; Demo Day: 25th March 2026<br>
+  Data Sources: WHO Global Health Observatory &bull; UNICEF Data Warehouse &bull; World Bank Open Data &bull; DHS Program
+</footer>
+
+<script>
+// ── DATA ───────────────────────────────────────────────────────────────────
+const RAW = [
+  {c:"Nigeria",      r:"West Africa",     y:2015, mmr:1020, u5mr:120.5, anc:60.4, dtp3:42.3, sba:38.1},
+  {c:"Nigeria",      r:"West Africa",     y:2017, mmr:917,  u5mr:112.0, anc:63.1, dtp3:51.2, sba:42.5},
+  {c:"Nigeria",      r:"West Africa",     y:2019, mmr:820,  u5mr:104.2, anc:66.7, dtp3:55.6, sba:48.0},
+  {c:"Nigeria",      r:"West Africa",     y:2021, mmr:750,  u5mr:97.1,  anc:69.2, dtp3:57.1, sba:52.3},
+  {c:"Ghana",        r:"West Africa",     y:2015, mmr:319,  u5mr:62.4,  anc:96.8, dtp3:91.2, sba:73.6},
+  {c:"Ghana",        r:"West Africa",     y:2017, mmr:308,  u5mr:57.9,  anc:97.1, dtp3:92.0, sba:76.4},
+  {c:"Ghana",        r:"West Africa",     y:2019, mmr:291,  u5mr:53.2,  anc:97.5, dtp3:93.4, sba:79.2},
+  {c:"Ghana",        r:"West Africa",     y:2021, mmr:263,  u5mr:48.7,  anc:97.8, dtp3:94.1, sba:82.1},
+  {c:"Senegal",      r:"West Africa",     y:2015, mmr:389,  u5mr:55.2,  anc:93.1, dtp3:85.4, sba:73.2},
+  {c:"Senegal",      r:"West Africa",     y:2017, mmr:351,  u5mr:50.8,  anc:94.3, dtp3:86.9, sba:76.8},
+  {c:"Senegal",      r:"West Africa",     y:2019, mmr:315,  u5mr:46.1,  anc:95.2, dtp3:88.3, sba:80.5},
+  {c:"Senegal",      r:"West Africa",     y:2021, mmr:261,  u5mr:41.2,  anc:96.0, dtp3:90.1, sba:84.3},
+  {c:"Ethiopia",     r:"East Africa",     y:2015, mmr:497,  u5mr:68.3,  anc:41.8, dtp3:73.4, sba:27.8},
+  {c:"Ethiopia",     r:"East Africa",     y:2017, mmr:412,  u5mr:59.4,  anc:50.3, dtp3:78.2, sba:38.4},
+  {c:"Ethiopia",     r:"East Africa",     y:2019, mmr:354,  u5mr:51.2,  anc:62.1, dtp3:82.5, sba:48.7},
+  {c:"Ethiopia",     r:"East Africa",     y:2021, mmr:267,  u5mr:43.8,  anc:74.6, dtp3:86.3, sba:58.2},
+  {c:"Kenya",        r:"East Africa",     y:2015, mmr:510,  u5mr:52.4,  anc:93.5, dtp3:83.1, sba:62.3},
+  {c:"Kenya",        r:"East Africa",     y:2017, mmr:467,  u5mr:46.7,  anc:95.2, dtp3:84.9, sba:67.8},
+  {c:"Kenya",        r:"East Africa",     y:2019, mmr:432,  u5mr:41.3,  anc:96.4, dtp3:86.5, sba:73.2},
+  {c:"Kenya",        r:"East Africa",     y:2021, mmr:395,  u5mr:36.8,  anc:97.1, dtp3:88.2, sba:78.9},
+  {c:"Tanzania",     r:"East Africa",     y:2015, mmr:556,  u5mr:66.2,  anc:95.8, dtp3:88.2, sba:63.7},
+  {c:"Tanzania",     r:"East Africa",     y:2017, mmr:501,  u5mr:59.8,  anc:96.3, dtp3:89.4, sba:68.5},
+  {c:"Tanzania",     r:"East Africa",     y:2019, mmr:455,  u5mr:53.4,  anc:96.9, dtp3:90.7, sba:73.1},
+  {c:"Tanzania",     r:"East Africa",     y:2021, mmr:412,  u5mr:47.3,  anc:97.4, dtp3:92.1, sba:78.6},
+  {c:"Rwanda",       r:"East Africa",     y:2015, mmr:290,  u5mr:41.7,  anc:98.2, dtp3:96.4, sba:90.7},
+  {c:"Rwanda",       r:"East Africa",     y:2017, mmr:248,  u5mr:36.2,  anc:98.6, dtp3:97.1, sba:93.5},
+  {c:"Rwanda",       r:"East Africa",     y:2019, mmr:203,  u5mr:31.4,  anc:98.9, dtp3:97.8, sba:95.8},
+  {c:"Rwanda",       r:"East Africa",     y:2021, mmr:159,  u5mr:27.1,  anc:99.1, dtp3:98.3, sba:97.2},
+  {c:"South Africa", r:"Southern Africa", y:2015, mmr:138,  u5mr:40.5,  anc:97.3, dtp3:76.5, sba:96.8},
+  {c:"South Africa", r:"Southern Africa", y:2017, mmr:131,  u5mr:37.8,  anc:97.6, dtp3:78.3, sba:97.1},
+  {c:"South Africa", r:"Southern Africa", y:2019, mmr:127,  u5mr:35.2,  anc:97.9, dtp3:80.1, sba:97.5},
+  {c:"South Africa", r:"Southern Africa", y:2021, mmr:124,  u5mr:32.4,  anc:98.2, dtp3:82.4, sba:97.8},
+  {c:"Zimbabwe",     r:"Southern Africa", y:2015, mmr:443,  u5mr:70.8,  anc:93.4, dtp3:76.3, sba:80.2},
+  {c:"Zimbabwe",     r:"Southern Africa", y:2017, mmr:401,  u5mr:64.3,  anc:94.1, dtp3:78.9, sba:83.7},
+  {c:"Zimbabwe",     r:"Southern Africa", y:2019, mmr:362,  u5mr:58.2,  anc:94.8, dtp3:81.2, sba:86.4},
+  {c:"Zimbabwe",     r:"Southern Africa", y:2021, mmr:318,  u5mr:52.6,  anc:95.5, dtp3:83.7, sba:89.1},
+  {c:"Zambia",       r:"Southern Africa", y:2015, mmr:584,  u5mr:75.6,  anc:95.2, dtp3:81.4, sba:63.8},
+  {c:"Zambia",       r:"Southern Africa", y:2017, mmr:531,  u5mr:68.4,  anc:95.8, dtp3:83.9, sba:68.2},
+  {c:"Zambia",       r:"Southern Africa", y:2019, mmr:483,  u5mr:61.7,  anc:96.3, dtp3:85.6, sba:72.9},
+  {c:"Zambia",       r:"Southern Africa", y:2021, mmr:436,  u5mr:55.1,  anc:96.8, dtp3:87.3, sba:77.4},
+  {c:"Egypt",        r:"North Africa",    y:2015, mmr:33,   u5mr:23.4,  anc:90.1, dtp3:95.3, sba:91.6},
+  {c:"Egypt",        r:"North Africa",    y:2017, mmr:30,   u5mr:21.2,  anc:91.3, dtp3:95.8, sba:92.4},
+  {c:"Egypt",        r:"North Africa",    y:2019, mmr:28,   u5mr:19.1,  anc:92.5, dtp3:96.2, sba:93.1},
+  {c:"Egypt",        r:"North Africa",    y:2021, mmr:25,   u5mr:17.3,  anc:93.7, dtp3:96.7, sba:93.9},
+  {c:"Morocco",      r:"North Africa",    y:2015, mmr:70,   u5mr:27.8,  anc:81.4, dtp3:99.0, sba:73.6},
+  {c:"Morocco",      r:"North Africa",    y:2017, mmr:65,   u5mr:25.1,  anc:83.7, dtp3:99.1, sba:77.3},
+  {c:"Morocco",      r:"North Africa",    y:2019, mmr:60,   u5mr:22.7,  anc:86.2, dtp3:99.2, sba:81.4},
+  {c:"Morocco",      r:"North Africa",    y:2021, mmr:57,   u5mr:20.4,  anc:88.5, dtp3:99.3, sba:84.7},
+  {c:"DRC",          r:"Central Africa",  y:2015, mmr:846,  u5mr:100.3, anc:79.3, dtp3:75.4, sba:80.1},
+  {c:"DRC",          r:"Central Africa",  y:2017, mmr:812,  u5mr:94.1,  anc:80.9, dtp3:76.8, sba:80.9},
+  {c:"DRC",          r:"Central Africa",  y:2019, mmr:779,  u5mr:88.2,  anc:82.4, dtp3:78.3, sba:81.8},
+  {c:"DRC",          r:"Central Africa",  y:2021, mmr:547,  u5mr:79.4,  anc:83.9, dtp3:72.1, sba:80.3},
+  {c:"Cameroon",     r:"Central Africa",  y:2015, mmr:596,  u5mr:95.4,  anc:82.3, dtp3:73.5, sba:67.2},
+  {c:"Cameroon",     r:"Central Africa",  y:2017, mmr:549,  u5mr:88.7,  anc:83.8, dtp3:75.2, sba:70.6},
+  {c:"Cameroon",     r:"Central Africa",  y:2019, mmr:504,  u5mr:82.1,  anc:85.3, dtp3:76.9, sba:74.1},
+  {c:"Cameroon",     r:"Central Africa",  y:2021, mmr:438,  u5mr:74.8,  anc:86.8, dtp3:78.6, sba:77.8},
+];
+
+const COLORS = ['#00796B','#4CAF50','#42A5F5','#AB47BC','#FF8F00','#EF5350',
+                 '#26C6DA','#D4E157','#FF7043','#EC407A','#5C6BC0','#26A69A',
+                 '#FFCA28','#8D6E63'];
+
+const IND_LABELS = {
+  mmr:'Maternal Mortality Ratio (per 100k)',
+  u5mr:'Under-5 Mortality Rate (per 1,000)',
+  anc:'ANC Coverage (%)',
+  dtp3:'DTP3 Vaccination (%)',
+  sba:'Skilled Birth Attendance (%)'
+};
+
+let barChartInst, lineChartInst, radarChartInst, doughnutChartInst;
+
+function avg(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length; }
+
+function filtered(){
+  const reg = document.getElementById('regionFilter').value;
+  const yr  = +document.getElementById('yearFilter').value;
+  return RAW.filter(d => d.y === yr && (reg === 'all' || d.r === reg));
+}
+
+function updateDashboard(){
+  const data = filtered();
+  const yr   = +document.getElementById('yearFilter').value;
+  const ind  = document.getElementById('indicatorFilter').value;
+  if(!data.length) return;
+
+  // ── KPIs ──────────────────────────────────────────────────────────────────
+  const kpis = ['mmr','u5mr','anc','dtp3','sba'];
+  kpis.forEach(k => {
+    const val = avg(data.map(d=>d[k]));
+    document.getElementById(`kpi-${k}`).textContent =
+      k === 'mmr' ? Math.round(val).toLocaleString() : val.toFixed(1) + (k==='mmr'||k==='u5mr'?'':'%');
+  });
+
+  // trend vs 2015
+  const data2015 = RAW.filter(d => d.y === 2015 &&
+    (document.getElementById('regionFilter').value === 'all' ||
+     d.r === document.getElementById('regionFilter').value));
+  if(data2015.length){
+    ['mmr','u5mr','anc','dtp3','sba'].forEach(k => {
+      const now = avg(data.map(d=>d[k]));
+      const old = avg(data2015.map(d=>d[k]));
+      const pct = ((now - old)/old*100).toFixed(1);
+      const el = document.getElementById(`kpi-${k}-trend`);
+      const improving = (k==='mmr'||k==='u5mr') ? pct < 0 : pct > 0;
+      el.className = `kpi-trend ${improving?'trend-good':'trend-bad'}`;
+      el.textContent = `${improving?'▼':'▲'} ${Math.abs(pct)}% since 2015`;
+    });
+  }
+
+  // ── BAR CHART ──────────────────────────────────────────────────────────────
+  const sorted = [...data].sort((a,b) => b[ind] - a[ind]);
+  const barColors = sorted.map((_,i)=>COLORS[i%COLORS.length]);
+  document.getElementById('barTitle').textContent = `${IND_LABELS[ind]} by Country (${yr})`;
+
+  if(barChartInst) barChartInst.destroy();
+  barChartInst = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(d=>d.c),
+      datasets:[{ data: sorted.map(d=>d[ind]),
+        backgroundColor: barColors, borderRadius: 5, borderSkipped: false }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false},
+        tooltip:{ callbacks:{ label: ctx => `${ctx.parsed.y.toFixed(1)}` }}},
+      scales:{
+        x:{ ticks:{color:'rgba(255,255,255,0.6)',font:{size:10}}, grid:{color:'rgba(255,255,255,0.05)'}},
+        y:{ ticks:{color:'rgba(255,255,255,0.6)',font:{size:10}}, grid:{color:'rgba(255,255,255,0.08)'}}
+      }
+    }
+  });
+
+  // ── LINE CHART ─────────────────────────────────────────────────────────────
+  const trendCountries = ["Nigeria","Rwanda","Ethiopia","Ghana","South Africa","Kenya"];
+  const years = [2015,2017,2019,2021];
+  if(lineChartInst) lineChartInst.destroy();
+  lineChartInst = new Chart(document.getElementById('lineChart'),{
+    type:'line',
+    data:{
+      labels: years,
+      datasets: trendCountries.map((c,i)=>({
+        label:c,
+        data: years.map(y => { const d=RAW.find(r=>r.c===c&&r.y===y); return d?d.mmr:null; }),
+        borderColor: COLORS[i], backgroundColor: COLORS[i]+'22',
+        borderWidth:2, pointRadius:4, tension:0.3, fill:false
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{color:'rgba(255,255,255,0.7)',font:{size:9}, boxWidth:12}}},
+      scales:{
+        x:{ticks:{color:'rgba(255,255,255,0.6)'},grid:{color:'rgba(255,255,255,0.05)'}},
+        y:{ticks:{color:'rgba(255,255,255,0.6)'},grid:{color:'rgba(255,255,255,0.08)'},
+           title:{display:true,text:'MMR',color:'rgba(255,255,255,0.4)',font:{size:10}}}
+      }
+    }
+  });
+
+  // ── RADAR CHART ────────────────────────────────────────────────────────────
+  const regions = [...new Set(RAW.map(d=>d.r))];
+  const regData2021 = regions.map(reg => {
+    const rd = RAW.filter(d=>d.r===reg&&d.y===2021);
+    if(!rd.length) return null;
+    return {
+      reg,
+      mmrN:  100 - Math.min(100, avg(rd.map(d=>d.mmr))/10),
+      u5mrN: 100 - Math.min(100, avg(rd.map(d=>d.u5mr))),
+      anc:   avg(rd.map(d=>d.anc)),
+      dtp3:  avg(rd.map(d=>d.dtp3)),
+      sba:   avg(rd.map(d=>d.sba))
+    };
+  }).filter(Boolean);
+
+  if(radarChartInst) radarChartInst.destroy();
+  radarChartInst = new Chart(document.getElementById('radarChart'),{
+    type:'radar',
+    data:{
+      labels:['MMR (inv)','U5MR (inv)','ANC Coverage','DTP3 Vacc.','Skilled Birth'],
+      datasets: regData2021.map((d,i)=>({
+        label: d.reg,
+        data:[d.mmrN,d.u5mrN,d.anc,d.dtp3,d.sba],
+        borderColor:COLORS[i], backgroundColor:COLORS[i]+'25',
+        borderWidth:2, pointRadius:3
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{labels:{color:'rgba(255,255,255,0.7)',font:{size:9},boxWidth:10}}},
+      scales:{ r:{
+        ticks:{color:'rgba(255,255,255,0.4)',backdropColor:'transparent',font:{size:8}},
+        grid:{color:'rgba(255,255,255,0.1)'},
+        pointLabels:{color:'rgba(255,255,255,0.6)',font:{size:9}},
+        min:0, max:100
+      }}
+    }
+  });
+
+  // ── DOUGHNUT ───────────────────────────────────────────────────────────────
+  const anc2021 = RAW.filter(d=>d.y===2021);
+  const ancGroups = {
+    '≥97% (Excellent)': anc2021.filter(d=>d.anc>=97).length,
+    '90–96% (Good)':    anc2021.filter(d=>d.anc>=90&&d.anc<97).length,
+    '75–89% (Fair)':    anc2021.filter(d=>d.anc>=75&&d.anc<90).length,
+    '<75% (Low)':       anc2021.filter(d=>d.anc<75).length,
+  };
+  if(doughnutChartInst) doughnutChartInst.destroy();
+  doughnutChartInst = new Chart(document.getElementById('doughnutChart'),{
+    type:'doughnut',
+    data:{
+      labels: Object.keys(ancGroups),
+      datasets:[{ data:Object.values(ancGroups),
+        backgroundColor:['#00796B','#42A5F5','#FF8F00','#EF5350'],
+        borderWidth:0, hoverOffset:6 }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'65%',
+      plugins:{ legend:{ position:'bottom',
+        labels:{color:'rgba(255,255,255,0.7)',font:{size:9},padding:10,boxWidth:10}}}
+    }
+  });
+
+  // ── TABLE ──────────────────────────────────────────────────────────────────
+  const tbody = document.getElementById('countryTable');
+  tbody.innerHTML = '';
+  const sorted2 = [...data].sort((a,b)=>a.mmr-b.mmr);
+  sorted2.forEach(d => {
+    const risk = d.mmr > 500 ? '<span class="risk-high">🔴 High</span>' :
+                 d.mmr > 200 ? '<span class="risk-med">🟡 Medium</span>' :
+                               '<span class="risk-low">🟢 Low</span>';
+    tbody.innerHTML += `<tr>
+      <td><strong>${d.c}</strong></td>
+      <td>${d.r}</td>
+      <td>${d.mmr.toLocaleString()}</td>
+      <td>${d.u5mr.toFixed(1)}</td>
+      <td>${d.anc.toFixed(1)}%</td>
+      <td>${d.dtp3.toFixed(1)}%</td>
+      <td>${d.sba.toFixed(1)}%</td>
+      <td>${risk}</td>
+    </tr>`;
+  });
+
+  // ── PROGRESS BARS ──────────────────────────────────────────────────────────
+  const pbDiv = document.getElementById('progressBars');
+  pbDiv.innerHTML = '';
+  const sortedDTP = [...data].sort((a,b)=>b.dtp3-a.dtp3);
+  sortedDTP.forEach(d => {
+    const col = d.dtp3 >= 90 ? '#4CAF50' : d.dtp3 >= 75 ? '#FF8F00' : '#EF5350';
+    pbDiv.innerHTML += `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:110px;font-size:0.78rem;color:rgba(255,255,255,0.7);text-align:right">${d.c}</div>
+        <div class="prog-bar" style="flex:1">
+          <div class="prog-fill" style="width:${d.dtp3}%;background:${col}"></div>
+        </div>
+        <div style="width:46px;font-size:0.78rem;color:rgba(255,255,255,0.7)">${d.dtp3.toFixed(1)}%</div>
+        <div style="width:70px;font-size:0.7rem;color:${col}">${d.dtp3>=90?'✅ On track':'⚠️ Below target'}</div>
+      </div>`;
+  });
+}
+
+// init
+updateDashboard();
+</script>
+</body>
+</html>
